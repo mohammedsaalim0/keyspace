@@ -1,0 +1,223 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#6366f1" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="KeySpace — Unified workspace for real-time text collaboration, audio/video rooms, and persistent file sharing." />
+  <title>{% block title %}KeySpace — Unified Collaboration{% endblock %}</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="{% static 'icons/icon-192.png' %}" />
+  <link rel="apple-touch-icon" href="{% static 'icons/apple-touch-icon.png' %}" />
+  <link rel="stylesheet" href="{% static 'css/keyspace.css' %}" />
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+    <div class="ambient-grid"></div>
+  </div>
+
+  <div class="app-shell">
+    {% block body %}{% endblock %}
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Reusable Prompt / Confirm Modal (avoids blocked browser window.prompt/confirm) -->
+  <div id="ks-dialog-backdrop" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-header">
+        <h3 id="ks-dialog-title">Confirm</h3>
+        <button id="ks-dialog-close" class="btn btn-sm" type="button">Close</button>
+      </div>
+      <p id="ks-dialog-message" class="hint" style="margin-top:0;"></p>
+      <div id="ks-dialog-input-wrap" class="field hidden">
+        <input id="ks-dialog-input" class="input" type="text" />
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+        <button id="ks-dialog-cancel" class="btn" type="button">Cancel</button>
+        <button id="ks-dialog-ok" class="btn btn-primary" type="button">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.KeySpaceUtils = {
+      getCookie(name) {
+        const value = `; ${document.cookie}`;
+        const parts = value.split(`; ${name}=`);
+        if (parts.length === 2) return parts.pop().split(";").shift();
+        return "";
+      },
+      async api(url, options = {}) {
+        const headers = new Headers(options.headers || {});
+        if (!(options.body instanceof FormData) && !headers.has("Content-Type")) {
+          headers.set("Content-Type", "application/json");
+        }
+        const method = (options.method || "GET").toUpperCase();
+        if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+          headers.set("X-CSRFToken", window.KeySpaceUtils.getCookie("csrftoken"));
+        }
+        const resp = await fetch(url, { ...options, headers, credentials: "same-origin" });
+        if (resp.status === 304) {
+          return { notModified: true };
+        }
+        if (resp.status === 204) {
+          return {};
+        }
+        const ct = resp.headers.get("content-type") || "";
+        const data = ct.includes("application/json") ? await resp.json() : await resp.text();
+        if (!resp.ok) {
+          const msg = (data && data.error) || `Request failed (${resp.status})`;
+          const err = new Error(msg);
+          err.status = resp.status;
+          err.data = data;
+          throw err;
+        }
+        if (data && typeof data === "object" && !Array.isArray(data)) {
+          data._etag = resp.headers.get("ETag") || null;
+        }
+        return data;
+      },
+      toast(message, kind = "info") {
+        const container = document.getElementById("toast-container");
+        if (!container) return;
+        const el = document.createElement("div");
+        el.className = `toast ${kind}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.classList.add("toast-out");
+          setTimeout(() => el.remove(), 220);
+        }, 4000);
+      },
+      formatBytes(bytes) {
+        if (!bytes) return "0 B";
+        const units = ["B", "KB", "MB", "GB"];
+        let idx = 0;
+        let val = Number(bytes);
+        while (val >= 1024 && idx < units.length - 1) {
+          val /= 1024;
+          idx++;
+        }
+        return `${val.toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`;
+      },
+      escapeHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      },
+      promptModal(title, defaultValue = "", message = "") {
+        return new Promise((resolve) => {
+          const bd = document.getElementById("ks-dialog-backdrop");
+          const titleEl = document.getElementById("ks-dialog-title");
+          const msgEl = document.getElementById("ks-dialog-message");
+          const wrapEl = document.getElementById("ks-dialog-input-wrap");
+          const inputEl = document.getElementById("ks-dialog-input");
+          const okBtn = document.getElementById("ks-dialog-ok");
+          const cancelBtn = document.getElementById("ks-dialog-cancel");
+          const closeBtn = document.getElementById("ks-dialog-close");
+
+          titleEl.textContent = title;
+          msgEl.textContent = message;
+          msgEl.classList.toggle("hidden", !message);
+          wrapEl.classList.remove("hidden");
+          inputEl.value = defaultValue || "";
+          okBtn.textContent = "Confirm";
+          okBtn.className = "btn btn-primary";
+          bd.classList.add("open");
+          setTimeout(() => { inputEl.focus(); inputEl.select(); }, 30);
+
+          const cleanup = (val) => {
+            bd.classList.remove("open");
+            okBtn.removeEventListener("click", onOk);
+            cancelBtn.removeEventListener("click", onCancel);
+            closeBtn.removeEventListener("click", onCancel);
+            inputEl.removeEventListener("keydown", onKey);
+            resolve(val);
+          };
+          const onOk = () => cleanup(inputEl.value);
+          const onCancel = () => cleanup(null);
+          const onKey = (ev) => {
+            if (ev.key === "Enter") { ev.preventDefault(); onOk(); }
+            if (ev.key === "Escape") { ev.preventDefault(); onCancel(); }
+          };
+          okBtn.addEventListener("click", onOk);
+          cancelBtn.addEventListener("click", onCancel);
+          closeBtn.addEventListener("click", onCancel);
+          inputEl.addEventListener("keydown", onKey);
+        });
+      },
+      confirmModal(title, message = "", danger = false) {
+        return new Promise((resolve) => {
+          const bd = document.getElementById("ks-dialog-backdrop");
+          const titleEl = document.getElementById("ks-dialog-title");
+          const msgEl = document.getElementById("ks-dialog-message");
+          const wrapEl = document.getElementById("ks-dialog-input-wrap");
+          const okBtn = document.getElementById("ks-dialog-ok");
+          const cancelBtn = document.getElementById("ks-dialog-cancel");
+          const closeBtn = document.getElementById("ks-dialog-close");
+
+          titleEl.textContent = title;
+          msgEl.textContent = message;
+          msgEl.classList.toggle("hidden", !message);
+          wrapEl.classList.add("hidden");
+          okBtn.textContent = "Confirm";
+          okBtn.className = danger ? "btn btn-danger" : "btn btn-primary";
+          bd.classList.add("open");
+
+          const cleanup = (val) => {
+            bd.classList.remove("open");
+            okBtn.removeEventListener("click", onOk);
+            cancelBtn.removeEventListener("click", onCancel);
+            closeBtn.removeEventListener("click", onCancel);
+            resolve(val);
+          };
+          const onOk = () => cleanup(true);
+          const onCancel = () => cleanup(false);
+          okBtn.addEventListener("click", onOk);
+          cancelBtn.addEventListener("click", onCancel);
+          closeBtn.addEventListener("click", onCancel);
+        });
+      }
+    };
+
+    // PWA Service Worker + Install Prompt
+    (() => {
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+        });
+      }
+      let deferredPrompt = null;
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        document.querySelectorAll("[data-pwa-install]").forEach((btn) => {
+          btn.classList.remove("hidden");
+        });
+      });
+      document.addEventListener("click", async (e) => {
+        const btn = e.target.closest("[data-pwa-install]");
+        if (!btn || !deferredPrompt) return;
+        deferredPrompt.prompt();
+        const choice = await deferredPrompt.userChoice;
+        if (choice.outcome === "accepted") {
+          document.querySelectorAll("[data-pwa-install]").forEach((b) => b.classList.add("hidden"));
+        }
+        deferredPrompt = null;
+      });
+    })();
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

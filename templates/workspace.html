@@ -1,0 +1,457 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ workspace.title|default:workspace.key }} — KeySpace{% endblock %}
+
+{% block body %}
+<header class="topbar">
+  <div class="ws-header-left">
+    <a class="brand" href="/" title="KeySpace Home">
+      <span class="brand-mark">K</span>
+      <span>KeySpace</span>
+    </a>
+    <span class="badge" id="ws-key-badge" title="Workspace Key">{{ workspace.key }}</span>
+    <span class="badge" id="ws-mode-badge">{{ workspace.get_access_mode_display }}</span>
+    <span class="badge" id="ws-conn-badge">Connecting...</span>
+  </div>
+
+  <nav class="ws-tabs" aria-label="Workspace Modules">
+    <button class="ws-tab active" data-tab="text" type="button">Text Pad</button>
+    <button class="ws-tab" data-tab="chat" type="button">Key Chat <span id="chat-unread-badge" class="badge hidden" style="padding:1px 6px; font-size:0.7rem;">0</span></button>
+    <button class="ws-tab" data-tab="rooms" type="button">Audio / Video</button>
+    <button class="ws-tab" data-tab="files" type="button">Files</button>
+  </nav>
+
+  <div class="ws-header-right">
+    <div id="presence-pills" class="presence-pills" title="Active participants"></div>
+    <button class="btn btn-sm btn-primary hidden" data-pwa-install type="button">Install App</button>
+    <button id="open-share-btn" class="btn btn-sm" type="button">Share &amp; QR</button>
+    <button id="open-manage-btn" class="btn btn-sm" type="button">Manage</button>
+  </div>
+</header>
+
+<nav class="mobile-nav" aria-label="Mobile Workspace Modules">
+  <button class="ws-tab active" data-tab="text" type="button">Text</button>
+  <button class="ws-tab" data-tab="chat" type="button">Chat <span id="chat-unread-badge-mobile" class="badge hidden" style="padding:1px 5px; font-size:0.65rem;">0</span></button>
+  <button class="ws-tab" data-tab="rooms" type="button">Video</button>
+  <button class="ws-tab" data-tab="files" type="button">Files</button>
+</nav>
+
+<main class="ws-main">
+  <!-- MODULE A: Collaborative Text Pad -->
+  <section id="panel-text" class="module-panel active">
+    <div class="editor-shell">
+      <aside class="editor-sidebar">
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+          <strong>Documents</strong>
+          <button id="new-doc-btn" class="btn btn-sm btn-primary" type="button">+ New</button>
+        </div>
+        <div id="doc-list" class="doc-list"></div>
+
+        <div style="margin-top:auto; border-top:1px solid var(--border); padding-top:12px;">
+          <div class="hint" style="margin-bottom:6px;"><strong>Active Participants</strong></div>
+          <div id="editor-participants" style="display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
+      </aside>
+
+      <div class="editor-main">
+        <div class="editor-toolbar">
+          <div class="toolbar-group">
+            <input id="doc-title-input" class="input" type="text" style="width:190px; padding:6px 10px;" aria-label="Document Title" />
+            <button class="btn btn-sm" data-md="bold" type="button" title="Bold"><strong>B</strong></button>
+            <button class="btn btn-sm" data-md="italic" type="button" title="Italic"><em>I</em></button>
+            <button class="btn btn-sm" data-md="heading" type="button" title="Heading">H2</button>
+            <button class="btn btn-sm" data-md="list" type="button" title="Bullet List">• List</button>
+            <button class="btn btn-sm" data-md="code" type="button" title="Code Block">{ }</button>
+            <button class="btn btn-sm" data-md="quote" type="button" title="Quote">“ ”</button>
+            <button class="btn btn-sm" data-md="link" type="button" title="Link">Link</button>
+          </div>
+          <div class="toolbar-group">
+            <button id="view-mode-btn" class="btn btn-sm" type="button">Split Preview</button>
+            <button id="copy-doc-btn" class="btn btn-sm" type="button">Copy</button>
+            <select id="export-doc-select" class="select" style="width:auto; padding:6px 10px;" aria-label="Export format">
+              <option value="">Export...</option>
+              <option value="md">Download .md</option>
+              <option value="txt">Download .txt</option>
+              <option value="html">Download .html</option>
+            </select>
+            <button id="clear-doc-btn" class="btn btn-sm btn-danger" type="button">Clear</button>
+            <button id="delete-doc-btn" class="btn btn-sm btn-danger" type="button">Delete</button>
+          </div>
+        </div>
+
+        <div id="editor-body" class="editor-body">
+          <textarea id="doc-textarea" class="editor-textarea" placeholder="Start typing Markdown or plain text... Changes sync and save automatically."></textarea>
+          <div id="markdown-preview" class="markdown-preview hidden"></div>
+        </div>
+
+        <div class="editor-statusbar">
+          <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
+            <span id="save-status">Saved</span>
+            <span id="typing-indicator" class="hint"></span>
+          </div>
+          <div style="display:flex; gap:14px;">
+            <span id="word-count">0 words</span>
+            <span id="char-count">0 characters</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODULE B: Audio and Video Rooms -->
+  <section id="panel-rooms" class="module-panel">
+    <div class="room-shell">
+      <div class="room-stage">
+        <div class="room-topbar">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <select id="room-select" class="select" style="width:auto; min-width:190px;"></select>
+            <button id="new-room-btn" class="btn btn-sm" type="button">+ New Room</button>
+            <span id="room-status-badge" class="badge">Not in call</span>
+          </div>
+
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <select id="room-mode-select" class="select" style="width:auto;">
+              <option value="video">Video Conferencing</option>
+              <option value="audio">Audio-Only Mode</option>
+            </select>
+            <button id="preview-cam-btn" class="btn" type="button">Test Camera</button>
+            <button id="join-room-btn" class="btn btn-primary" type="button">Join Meeting</button>
+            <button id="room-qr-btn" class="btn" type="button">Room QR</button>
+          </div>
+        </div>
+
+        <div id="rooms-pill-list" class="rooms-pill-list"></div>
+
+        <div class="room-stage-wrap">
+          <div id="video-grid" class="video-grid">
+            <div class="video-tile" id="room-empty-state">
+              <div style="text-align:center; padding:24px;">
+                <h3 style="margin:0 0 6px;">Ready to meet</h3>
+                <p class="hint" style="margin:0;">Select Video or Audio-Only mode and click <strong>Join Meeting</strong>.</p>
+              </div>
+            </div>
+          </div>
+          <div id="room-reactions-layer" class="room-reactions-layer" aria-hidden="true"></div>
+        </div>
+
+        <div id="room-controls" class="room-controls hidden">
+          <button id="toggle-mic-btn" class="btn" type="button">Mute Mic</button>
+          <button id="toggle-cam-btn" class="btn" type="button">Stop Camera</button>
+          <button id="flip-cam-btn" class="btn" type="button" title="Switch between front and back camera">Flip Camera</button>
+          <button id="toggle-screen-btn" class="btn" type="button">Share Screen</button>
+          <button id="toggle-hand-btn" class="btn" type="button">✋ Raise Hand</button>
+          <div class="room-emoji-bar" role="group" aria-label="Send emoji reaction">
+            <button class="btn btn-sm emoji-btn" data-room-emoji="👍" type="button" title="Thumbs Up">👍</button>
+            <button class="btn btn-sm emoji-btn" data-room-emoji="❤️" type="button" title="Heart">❤️</button>
+            <button class="btn btn-sm emoji-btn" data-room-emoji="😂" type="button" title="Laugh">😂</button>
+            <button class="btn btn-sm emoji-btn" data-room-emoji="👏" type="button" title="Clap">👏</button>
+            <button class="btn btn-sm emoji-btn" data-room-emoji="🔥" type="button" title="Fire">🔥</button>
+            <button class="btn btn-sm emoji-btn" data-room-emoji="🎉" type="button" title="Celebrate">🎉</button>
+          </div>
+          <button id="leave-room-btn" class="btn btn-danger" type="button">Leave Room</button>
+        </div>
+      </div>
+
+      <aside class="room-sidebar">
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+          <strong>Room Participants</strong>
+          <span id="room-participant-count" class="badge">0</span>
+        </div>
+        <div id="room-participants-list" style="display:flex; flex-direction:column; gap:8px;">
+          <div class="hint">Join a room to see live participants.</div>
+        </div>
+
+        <!-- Room-Only In-Call Chat (independent from Key Chat) -->
+        <div class="room-chat-box">
+          <div style="display:flex; align-items:center; justify-content:space-between;">
+            <strong style="font-size:0.88rem;">Room Chat</strong>
+            <span class="hint" style="font-size:0.74rem;">Live in this call</span>
+          </div>
+          <div id="room-chat-feed" class="room-chat-feed">
+            <div class="hint">Join a room to chat with call participants.</div>
+          </div>
+          <form id="room-chat-form" style="display:flex; gap:6px;">
+            <input id="room-chat-input" class="input" type="text" placeholder="Message in call..." style="padding:7px 10px; font-size:0.86rem;" maxlength="1000" />
+            <button class="btn btn-sm btn-primary" type="submit">Send</button>
+          </form>
+        </div>
+
+        <div id="host-controls-box" class="hidden" style="border-top:1px solid var(--border); padding-top:12px; display:flex; flex-direction:column; gap:8px;">
+          <strong style="font-size:0.88rem;">Host Controls</strong>
+          <button id="host-lock-btn" class="btn btn-sm" type="button">Lock Room</button>
+          <button id="host-end-btn" class="btn btn-sm btn-danger" type="button">End Meeting for All</button>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- MODULE E: Key Chat (Multi-Channel WhatsApp-style Text + Voice Audio Chat) -->
+  <section id="panel-chat" class="module-panel">
+    <div class="chat-layout">
+      <aside class="chat-sidebar">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <strong>Chat Sections</strong>
+          <button id="new-chat-channel-btn" class="btn btn-sm btn-primary" type="button">+ New</button>
+        </div>
+        <div id="chat-channels-list" class="doc-list"></div>
+      </aside>
+
+      <div class="chat-shell">
+        <div class="chat-header">
+          <div>
+            <strong id="chat-active-channel-title"># General</strong>
+            <div id="chat-header-activity" class="hint">Text &amp; voice messages • Saved persistently</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span id="chat-count-badge" class="badge">0 messages</span>
+            <button id="delete-chat-channel-btn" class="btn btn-sm btn-danger hidden" type="button" title="Delete chat section">Delete</button>
+          </div>
+        </div>
+
+        <div id="chat-messages" class="chat-messages">
+          <div class="hint" style="text-align:center; margin:auto;">Loading chat...</div>
+        </div>
+
+        <div id="chat-activity-indicator" class="chat-activity-bar hidden"></div>
+
+        <div id="chat-reply-bar" class="chat-reply-bar hidden">
+          <div style="overflow:hidden;">
+            <strong id="chat-reply-sender" style="font-size:0.8rem; color:#a5b4fc;"></strong>
+            <div id="chat-reply-preview" class="hint" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></div>
+          </div>
+          <button id="chat-reply-cancel" class="btn btn-sm" type="button">✕</button>
+        </div>
+
+        <div id="chat-recording-bar" class="chat-recording-bar hidden">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span class="rec-dot"></span>
+            <strong>Recording voice note</strong>
+            <span id="chat-rec-timer" class="badge badge-danger">0:00</span>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button id="chat-rec-cancel" class="btn btn-sm btn-danger" type="button">Cancel</button>
+            <button id="chat-rec-send" class="btn btn-sm btn-primary" type="button">Send Voice</button>
+          </div>
+        </div>
+
+        <form id="chat-composer" class="chat-composer">
+          <button id="chat-record-btn" class="btn" type="button" title="Record voice message">🎙️</button>
+          <textarea id="chat-input" class="input chat-input" rows="1" placeholder="Type a message..." maxlength="5000"></textarea>
+          <button id="chat-send-btn" class="btn btn-primary" type="submit">Send</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODULE C: Drag-and-Drop File Storage -->
+  <section id="panel-files" class="module-panel">
+    <div class="files-shell">
+      <div class="quota-bar-wrap">
+        <div style="display:flex; align-items:center; gap:12px; flex:1; min-width:240px;">
+          <div>
+            <strong>Workspace Storage</strong>
+            <div id="quota-text" class="hint">0 B of 250 MB used</div>
+          </div>
+          <div class="progress-track">
+            <div id="quota-fill" class="progress-fill"></div>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="upload-files-btn" class="btn btn-primary btn-sm" type="button">Upload Files</button>
+          <button id="upload-folder-btn" class="btn btn-sm" type="button">Upload Folder</button>
+          <button id="new-folder-btn" class="btn btn-sm" type="button">New Folder</button>
+          <button id="download-zip-btn" class="btn btn-sm" type="button">Download ZIP</button>
+        </div>
+      </div>
+
+      <div id="file-dropzone" class="dropzone" tabindex="0">
+        <strong>Drag &amp; drop files or entire folders here</strong>
+        <p class="hint" style="margin:6px 0 0;">Multiple files and nested folder structures are preserved automatically.</p>
+      </div>
+
+      <input id="file-picker" type="file" multiple class="hidden" />
+      <input id="folder-picker" type="file" webkitdirectory directory multiple class="hidden" />
+
+      <div id="upload-progress-wrap" class="card hidden" style="padding:14px;">
+        <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:0.88rem;">
+          <span id="upload-progress-label">Uploading...</span>
+          <span id="upload-progress-pct">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="upload-progress-fill" class="progress-fill"></div>
+        </div>
+      </div>
+
+      <div class="breadcrumbs" id="file-breadcrumbs"></div>
+
+      <div class="files-table-wrap">
+        <table class="files-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Type</th>
+              <th>Size</th>
+              <th>Uploaded</th>
+              <th style="text-align:right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="files-tbody">
+            <tr><td colspan="5" class="hint">Loading files...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Share & QR Modal -->
+<div id="share-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="share-modal-title">Share Workspace</h3>
+      <button id="close-share-modal" class="btn btn-sm" type="button">Close</button>
+    </div>
+    <div class="qr-box">
+      <img id="share-qr-img" src="" alt="QR Code" />
+      <strong id="share-qr-caption">Key: {{ workspace.key }}</strong>
+    </div>
+    <div class="field">
+      <label>Shareable Link</label>
+      <div style="display:flex; gap:8px;">
+        <input id="share-url-input" class="input" type="text" readonly value="{{ share_url }}" />
+        <button id="copy-share-url-btn" class="btn" type="button">Copy</button>
+      </div>
+    </div>
+    <div style="display:flex; justify-content:flex-end; gap:8px;">
+      <a id="download-qr-link" class="btn btn-primary" href="/api/workspaces/{{ workspace.id }}/qr/?download=1">Download QR PNG</a>
+    </div>
+  </div>
+</div>
+
+<!-- New Room Modal -->
+<div id="new-room-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-header">
+      <h3>Create Audio / Video Room</h3>
+      <button id="close-new-room-modal" class="btn btn-sm" type="button">Close</button>
+    </div>
+    <form id="new-room-form">
+      <div class="field">
+        <label for="new-room-name">Room Name</label>
+        <input id="new-room-name" class="input" type="text" placeholder="e.g. Design Sync" required />
+      </div>
+      <div class="field">
+        <label for="new-room-mode">Default Mode</label>
+        <select id="new-room-mode" class="select">
+          <option value="video">Video Conferencing</option>
+          <option value="audio">Audio-Only Mode</option>
+        </select>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+        <button id="cancel-new-room" class="btn" type="button">Cancel</button>
+        <button class="btn btn-primary" type="submit">Create Room</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Workspace Management Modal -->
+<div id="manage-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+  <div class="modal" style="max-width:740px;">
+    <div class="modal-header">
+      <h3>Workspace Management</h3>
+      <button id="close-manage-modal" class="btn btn-sm" type="button">Close</button>
+    </div>
+
+    <div class="ws-tabs" style="margin-bottom:16px;">
+      <button class="ws-tab active" data-mtab="members" type="button">Members</button>
+      <button class="ws-tab" data-mtab="invites" type="button">Invites</button>
+      <button class="ws-tab" data-mtab="settings" type="button">Settings</button>
+      <button class="ws-tab" data-mtab="activity" type="button">Activity Log</button>
+    </div>
+
+    <div id="mtab-members" class="mtab-panel">
+      <div id="pending-members-section" class="hidden" style="margin-bottom:16px;">
+        <h4 style="margin:0 0 8px;">Pending Approval Requests</h4>
+        <div id="pending-members-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+      <h4 style="margin:0 0 8px;">Workspace Members</h4>
+      <div id="approved-members-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+
+    <div id="mtab-invites" class="mtab-panel hidden">
+      <div id="owner-invites-box" class="hidden">
+        <form id="create-invite-form" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+          <input id="invite-label" class="input" type="text" placeholder="Invite label (optional)" style="flex:1; min-width:160px;" />
+          <select id="invite-role" class="select" style="width:auto;">
+            <option value="member">Member</option>
+            <option value="guest">Guest</option>
+          </select>
+          <button class="btn btn-primary" type="submit">Create Invite Link</button>
+        </form>
+        <div id="invites-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+      <p id="non-owner-invites-note" class="hint hidden">Only the workspace owner can manage invite links.</p>
+    </div>
+
+    <div id="mtab-settings" class="mtab-panel hidden">
+      <form id="ws-settings-form">
+        <div class="field">
+          <label for="setting-title">Workspace Title</label>
+          <input id="setting-title" class="input" type="text" />
+        </div>
+        <div class="field">
+          <label for="setting-mode">Access Mode</label>
+          <select id="setting-mode" class="select">
+            <option value="open">Open Mode</option>
+            <option value="controlled">Controlled Mode (Owner Approval)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="setting-password">Set / Change Password</label>
+          <input id="setting-password" class="input" type="password" placeholder="Leave empty to keep unchanged" />
+        </div>
+        <div class="field">
+          <label><input id="setting-remove-password" type="checkbox" /> Remove existing password</label>
+        </div>
+        <div class="field">
+          <label for="setting-quota">Storage Limit (MB)</label>
+          <input id="setting-quota" class="input" type="number" min="10" max="10240" />
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button id="save-settings-btn" class="btn btn-primary" type="submit">Save Settings</button>
+          <button id="leave-ws-btn" class="btn" type="button">Leave Workspace</button>
+          <button id="delete-ws-btn" class="btn btn-danger hidden" type="button">Delete Workspace</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="mtab-activity" class="mtab-panel hidden">
+      <div id="activity-list" style="display:flex; flex-direction:column; gap:8px; max-height:360px; overflow-y:auto;"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  window.KEYSPACE_BOOT = {
+    workspaceId: "{{ workspace.id }}",
+    workspaceKey: "{{ workspace.key|escapejs }}",
+    memberId: "{{ member.id }}",
+    memberName: "{{ member.display_name|escapejs }}",
+    memberRole: "{{ member.role }}",
+    shareUrl: "{{ share_url|escapejs }}",
+    initialTab: "{{ initial_tab|escapejs }}",
+    initialRoom: "{{ initial_room|escapejs }}"
+  };
+</script>
+{% endblock %}
+
+{% block scripts %}
+<script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.26.2/dist/livekit-client.umd.min.js"></script>
+<script src="{% static 'js/app.js' %}"></script>
+<script src="{% static 'js/editor.js' %}"></script>
+<script src="{% static 'js/chat.js' %}"></script>
+<script src="{% static 'js/room.js' %}"></script>
+<script src="{% static 'js/files.js' %}"></script>
+{% endblock %}

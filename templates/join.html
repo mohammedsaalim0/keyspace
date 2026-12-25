@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% block title %}Join {{ requested_key }} — KeySpace{% endblock %}
+
+{% block body %}
+<header class="topbar">
+  <a class="brand" href="/">
+    <span class="brand-mark">K</span>
+    <span>KeySpace</span>
+  </a>
+  <a class="btn btn-sm" href="/">Back to Home</a>
+</header>
+
+<main class="container" style="max-width:560px;">
+  {% if not workspace %}
+  <div class="card">
+    <h2>Workspace not found</h2>
+    <p class="card-subtitle">No workspace exists with key <strong>{{ requested_key }}</strong>.</p>
+    <a class="btn btn-primary" href="/">Create or Join Another Workspace</a>
+  </div>
+  {% else %}
+  <div class="card">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
+      <h2 style="margin:0;">{{ workspace.title|default:workspace.key }}</h2>
+      <span class="badge">{{ workspace.get_access_mode_display }}</span>
+    </div>
+    <p class="card-subtitle">
+      Workspace Key: <code>{{ workspace.key }}</code>
+      {% if has_valid_qr %} • <span class="badge badge-success">QR Pass Verified</span>
+      {% elif workspace.has_password %} • Password protected{% endif %}
+    </p>
+
+    <form id="direct-join-form" {% if member and member.status == "pending" %}class="hidden"{% endif %}>
+      <div class="field">
+        <label for="direct-name">Your Display Name</label>
+        <input id="direct-name" class="input" type="text" value="{{ member.display_name|default:'' }}" placeholder="Enter your name" required />
+      </div>
+
+      {% if workspace.has_password and not invite_token and not has_valid_qr %}
+      <div class="field">
+        <label for="direct-password">Workspace Password</label>
+        <input id="direct-password" class="input" type="password" placeholder="Enter workspace password" required />
+      </div>
+      {% endif %}
+
+      <button id="direct-join-btn" class="btn btn-primary" type="submit" style="width:100%;">
+        {% if workspace.access_mode == "controlled" and not invite_token and not has_valid_qr %}
+          Request to Join Workspace
+        {% else %}
+          Enter Workspace
+        {% endif %}
+      </button>
+    </form>
+
+    <div id="direct-pending" {% if not member or member.status != "pending" %}class="hidden"{% endif %} style="padding:16px; border-radius:10px; background:var(--warning-soft); border:1px solid rgba(245,158,11,0.3);">
+      <strong>Waiting for Owner Approval</strong>
+      <p class="hint" style="margin:6px 0 0; color:#fde68a;">
+        The workspace owner has received your request. This page will automatically enter the workspace as soon as you are approved.
+      </p>
+    </div>
+
+    {% if member and member.status == "rejected" %}
+    <p class="hint" style="color:#fca5a5; margin-top:12px;">Your previous request was declined by the owner. You may submit a new request above.</p>
+    {% elif member and member.status == "removed" %}
+    <p class="hint" style="color:#fca5a5; margin-top:12px;">You were removed from this workspace by the owner.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+</main>
+{% endblock %}
+
+{% block scripts %}
+{% if workspace %}
+<script>
+(() => {
+  const { api, toast } = window.KeySpaceUtils;
+  const workspaceId = "{{ workspace.id }}";
+  const workspaceKey = "{{ workspace.key }}";
+  const inviteToken = "{{ invite_token|escapejs }}";
+  const accessToken = "{{ access_token|escapejs }}";
+  const qrToken = "{{ qr_token|escapejs }}";
+  const initialTab = "{{ initial_tab|escapejs }}";
+  const initialRoom = "{{ initial_room|escapejs }}";
+  const directNameEl = document.getElementById("direct-name");
+  if (directNameEl && !directNameEl.value) {
+    const saved = localStorage.getItem("keyspace_display_name");
+    if (saved) directNameEl.value = saved;
+  }
+
+  function targetRedirect(base) {
+    const params = new URLSearchParams();
+    if (initialTab) params.set("tab", initialTab);
+    if (initialRoom) params.set("room", initialRoom);
+    const qs = params.toString();
+    return qs ? `${base}?${qs}` : base;
+  }
+
+  let pollTimer = null;
+  function startPolling() {
+    if (pollTimer) return;
+    pollTimer = setInterval(async () => {
+      if (document.visibilityState === "hidden") return;
+      try {
+        const res = await api(`/api/workspaces/${workspaceId}/status/`);
+        if (res.status === "approved") {
+          clearInterval(pollTimer);
+          window.location.href = targetRedirect(`/w/${workspaceKey}/`);
+        } else if (res.status === "rejected" || res.status === "removed") {
+          clearInterval(pollTimer);
+          toast(`Your request was ${res.status}.`, "error");
+          document.getElementById("direct-pending").classList.add("hidden");
+          document.getElementById("direct-join-form").classList.remove("hidden");
+        }
+      } catch (_) {}
+    }, 5000);
+  }
+
+  {% if member and member.status == "pending" %}
+  startPolling();
+  {% endif %}
+
+  const form = document.getElementById("direct-join-form");
+  if (form) {
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("direct-join-btn");
+      btn.disabled = true;
+      try {
+        const pwEl = document.getElementById("direct-password");
+        const displayName = document.getElementById("direct-name").value.trim();
+        localStorage.setItem("keyspace_display_name", displayName);
+        const res = await api("/api/workspaces/join/", {
+          method: "POST",
+          body: JSON.stringify({
+            key: workspaceKey,
+            display_name: displayName,
+            password: pwEl ? pwEl.value : "",
+            invite_token: inviteToken,
+            access_token: accessToken,
+            qr_token: qrToken,
+          }),
+        });
+        if (res.status === "approved") {
+          window.location.href = targetRedirect(res.redirect_url);
+          return;
+        }
+        if (res.status === "pending") {
+          form.classList.add("hidden");
+          document.getElementById("direct-pending").classList.remove("hidden");
+          startPolling();
+        }
+      } catch (err) {
+        toast(err.message, "error");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+})();
+</script>
+{% endif %}
+{% endblock %}
