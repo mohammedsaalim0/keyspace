@@ -1,0 +1,847 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#6366f1" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="KeySpace — Unified workspace for real-time text collaboration, audio/video rooms, and persistent file sharing." />
+  <title>KeySpace — Create or Join a Shared Workspace</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.82be73be8a6a.png" />
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.fabcf9603e3e.png" />
+  <link rel="stylesheet" href="/static/css/keyspace.c208a16ade00.css" />
+  
+<style>
+  .splash-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 24px;
+    text-align: center;
+    background: radial-gradient(circle at 50% 40%, rgba(99, 102, 241, 0.28), #060913 72%);
+    transition: opacity 0.45s ease, transform 0.45s ease;
+    cursor: pointer;
+  }
+  .splash-overlay.done {
+    opacity: 0;
+    transform: scale(1.03);
+    pointer-events: none;
+  }
+  .splash-mark {
+    width: 76px;
+    height: 76px;
+    border-radius: 22px;
+    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #10b981 100%);
+    display: grid;
+    place-items: center;
+    font-size: 2.2rem;
+    font-weight: 800;
+    color: #fff;
+    box-shadow: 0 18px 46px rgba(99, 102, 241, 0.55);
+    animation: ksSplashLogo 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .splash-title {
+    font-size: clamp(2.1rem, 5.5vw, 3rem);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.04em;
+    color: #ffffff;
+    background: linear-gradient(135deg, #ffffff 10%, #c7d2fe 55%, #6ee7b7 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: ksSplashUp 0.5s 0.08s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .splash-credit {
+    position: relative;
+    margin-top: 4px;
+    padding: 8px 20px;
+    border-radius: 999px;
+    background: #000000;
+    border: 1.5px solid #6366f1;
+    font-size: 0.96rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #ffffff;
+    overflow: hidden;
+    animation:
+      ksCreditSlide 0.7s 0.16s cubic-bezier(0.22, 1, 0.36, 1) both,
+      ksRgbGlow 2.4s linear infinite;
+  }
+  .splash-credit::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.28) 50%, transparent 75%);
+    transform: translateX(-120%);
+    animation: ksCreditShimmer 1.6s 0.35s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes ksSplashLogo {
+    from { opacity: 0; transform: scale(0.75) translateY(10px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  @keyframes ksSplashUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes ksCreditSlide {
+    from { opacity: 0; transform: translateX(-38px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes ksCreditShimmer {
+    0% { transform: translateX(-120%); }
+    100% { transform: translateX(120%); }
+  }
+  @keyframes ksRgbGlow {
+    0% {
+      border-color: #ff2a85;
+      box-shadow: 0 0 14px rgba(255, 42, 133, 0.75), 0 0 28px rgba(255, 42, 133, 0.35);
+      text-shadow: 0 0 8px rgba(255, 42, 133, 0.75);
+    }
+    25% {
+      border-color: #6366f1;
+      box-shadow: 0 0 14px rgba(99, 102, 241, 0.8), 0 0 28px rgba(99, 102, 241, 0.4);
+      text-shadow: 0 0 8px rgba(99, 102, 241, 0.8);
+    }
+    50% {
+      border-color: #00f5d4;
+      box-shadow: 0 0 14px rgba(0, 245, 212, 0.8), 0 0 28px rgba(0, 245, 212, 0.4);
+      text-shadow: 0 0 8px rgba(0, 245, 212, 0.8);
+    }
+    75% {
+      border-color: #22c55e;
+      box-shadow: 0 0 14px rgba(34, 197, 94, 0.8), 0 0 28px rgba(34, 197, 94, 0.4);
+      text-shadow: 0 0 8px rgba(34, 197, 94, 0.8);
+    }
+    100% {
+      border-color: #ff2a85;
+      box-shadow: 0 0 14px rgba(255, 42, 133, 0.75), 0 0 28px rgba(255, 42, 133, 0.35);
+      text-shadow: 0 0 8px rgba(255, 42, 133, 0.75);
+    }
+  }
+</style>
+
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+    <div class="ambient-grid"></div>
+  </div>
+
+  <div class="app-shell">
+    
+<div id="splash-overlay" class="splash-overlay" aria-label="KeySpace Opening Animation">
+  <div class="splash-mark">K</div>
+  <div class="splash-title">KeySpace</div>
+  <div class="splash-credit">Built by 23CS082</div>
+</div>
+
+<header class="topbar">
+  <a class="brand" href="/">
+    <span class="brand-mark">K</span>
+    <span>KeySpace</span>
+  </a>
+  <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+    <span class="hint">Text Pad • Key Chat • Video Rooms • Persistent Files</span>
+    <button class="btn btn-sm btn-primary hidden" data-pwa-install type="button">Install App</button>
+  </div>
+</header>
+
+<main class="container">
+  <section class="hero">
+    <div class="hero-pill">Instant Collaboration • PWA Ready • Zero Setup</div>
+    <h1>One key for text, chat, calls, and files.</h1>
+    <p>
+      Spin up a shared digital workspace with a custom key or QR code.
+      Collaborate in real time across devices without losing your work.
+    </p>
+  </section>
+
+  <section class="auth-switcher-wrap">
+    <div class="auth-mode-tabs" role="tablist" aria-label="Workspace Action">
+      <button id="tab-create-ws" class="auth-mode-btn active" data-ws-mode="create" type="button" role="tab" aria-selected="true">
+        Create Workspace
+      </button>
+      <button id="tab-join-ws" class="auth-mode-btn" data-ws-mode="join" type="button" role="tab" aria-selected="false">
+        Join Workspace
+      </button>
+    </div>
+
+    <!-- Create Workspace Card (shown first) -->
+    <div id="card-create-ws" class="card">
+      <h2>Create Workspace</h2>
+      <p class="card-subtitle">Claim a custom key, configure access permissions, and share instantly.</p>
+      <form id="create-form">
+        <div class="field">
+          <label for="create-key">Workspace Key</label>
+          <input id="create-key" class="input" type="text" placeholder="e.g. design-sprint-2026" required autocomplete="off" />
+          <div id="key-availability" class="hint">3–64 characters: lowercase letters, numbers, hyphens, underscores.</div>
+        </div>
+
+        <div class="field">
+          <label for="create-title">Workspace Title (optional)</label>
+          <input id="create-title" class="input" type="text" placeholder="Product Design Sprint" />
+        </div>
+
+        <div class="field">
+          <label for="create-name">Your Display Name</label>
+          <input id="create-name" class="input" type="text" placeholder="Alex" required />
+        </div>
+
+        <div class="field">
+          <label for="create-mode">Access Permissions</label>
+          <select id="create-mode" class="select">
+            <option value="open">Open Mode — Anyone with the key can join</option>
+            <option value="controlled">Controlled Mode — Owner approves or invites members</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="create-password">Workspace Password (optional)</label>
+          <input id="create-password" class="input" type="password" placeholder="Leave blank for no password" autocomplete="new-password" />
+        </div>
+
+        <div class="field">
+          <label for="create-quota">Storage Limit (MB)</label>
+          <input id="create-quota" class="input" type="number" min="10" max="10240" value="250" />
+        </div>
+
+        <button id="create-submit" class="btn btn-primary" type="submit" style="width: 100%;">
+          Create Workspace
+        </button>
+      </form>
+    </div>
+
+    <!-- Join Workspace Card (switched via top toggle) -->
+    <div id="card-join-ws" class="card hidden">
+      <h2>Join Workspace</h2>
+      <p class="card-subtitle">Enter an existing workspace key, paste an invite link, or scan a QR code.</p>
+      <form id="join-form">
+        <div class="field">
+          <label for="join-key">Workspace Key or Share URL</label>
+          <input id="join-key" class="input" type="text" placeholder="e.g. design-sprint-2026 or https://.../w/..." required autocomplete="off" />
+          <div id="join-key-info" class="hint">We'll check if the workspace requires a password or approval.</div>
+        </div>
+
+        <div class="field">
+          <label for="join-name">Your Display Name</label>
+          <input id="join-name" class="input" type="text" placeholder="Jordan" required />
+        </div>
+
+        <div id="join-password-field" class="field hidden">
+          <label for="join-password">Workspace Password</label>
+          <input id="join-password" class="input" type="password" placeholder="Enter workspace password" autocomplete="current-password" />
+        </div>
+
+        <input id="join-invite-token" type="hidden" value="" />
+        <input id="join-access-token" type="hidden" value="" />
+        <input id="join-qr-token" type="hidden" value="" />
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button id="join-submit" class="btn btn-primary" type="submit" style="flex:1;">
+            Join Workspace
+          </button>
+          <button id="scan-qr-btn" class="btn" type="button">
+            Scan QR
+          </button>
+        </div>
+      </form>
+
+      <div id="pending-box" class="hidden" style="margin-top:16px; padding:14px; border-radius:8px; background:var(--warning-soft); border:1px solid rgba(245,158,11,0.3);">
+        <strong>Awaiting Owner Approval</strong>
+        <p class="hint" style="margin:6px 0 0; color:#fde68a;">
+          Your request has been sent to the workspace owner. Keep this tab open — you will enter automatically once approved.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="feature-strip">
+    <div class="feature-item">
+      <h3>Collaborative Text Pad</h3>
+      <p>Real-time sync, Markdown preview, auto-save, revisions, and instant export.</p>
+    </div>
+    <div class="feature-item">
+      <h3>Key Chat &amp; Voice Notes</h3>
+      <p>WhatsApp-style text messaging, quote replies, and persistent voice audio notes.</p>
+    </div>
+    <div class="feature-item">
+      <h3>Audio &amp; Video Rooms</h3>
+      <p>Multi-room video/audio calls, front/back camera flip, screen share, and host controls.</p>
+    </div>
+    <div class="feature-item">
+      <h3>Drag &amp; Drop Files</h3>
+      <p>Upload files and nested folders, download individual items or whole folders as ZIP.</p>
+    </div>
+  </section>
+</main>
+
+<!-- Created Workspace Share Modal -->
+<div id="created-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Workspace Created</h3>
+      <span class="badge badge-success" id="created-badge">Ready</span>
+    </div>
+    <p class="hint" style="margin-top:0;">Share this URL or QR code with collaborators so they can join.</p>
+    <div class="qr-box">
+      <img id="created-qr-img" src="" alt="Workspace QR Code" />
+      <strong id="created-key-label"></strong>
+    </div>
+    <div class="field">
+      <label>Shareable URL</label>
+      <div style="display:flex; gap:8px;">
+        <input id="created-share-url" class="input" type="text" readonly />
+        <button id="copy-created-url" class="btn" type="button">Copy</button>
+      </div>
+    </div>
+    <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:16px;">
+      <a id="download-created-qr" class="btn" href="#" download>Download QR</a>
+      <a id="enter-created-ws" class="btn btn-primary" href="#">Enter Workspace</a>
+    </div>
+  </div>
+</div>
+
+<!-- QR Scanner Modal -->
+<div id="qr-scan-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Scan Workspace QR Code</h3>
+      <button id="close-qr-scan" class="btn btn-sm" type="button">Close</button>
+    </div>
+    <p class="hint">Point your camera at a KeySpace QR code or upload a QR image file.</p>
+    <video id="qr-video" autoplay playsinline style="width:100%; border-radius:10px; background:#000; max-height:280px;"></video>
+    <div id="qr-scan-status" class="hint" style="margin-top:8px;"></div>
+    <div class="field" style="margin-top:12px;">
+      <label for="qr-file-input">Or select a QR image from your device</label>
+      <input id="qr-file-input" class="input" type="file" accept="image/*" />
+    </div>
+  </div>
+</div>
+
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Reusable Prompt / Confirm Modal (avoids blocked browser window.prompt/confirm) -->
+  <div id="ks-dialog-backdrop" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-header">
+        <h3 id="ks-dialog-title">Confirm</h3>
+        <button id="ks-dialog-close" class="btn btn-sm" type="button">Close</button>
+      </div>
+      <p id="ks-dialog-message" class="hint" style="margin-top:0;"></p>
+      <div id="ks-dialog-input-wrap" class="field hidden">
+        <input id="ks-dialog-input" class="input" type="text" />
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+        <button id="ks-dialog-cancel" class="btn" type="button">Cancel</button>
+        <button id="ks-dialog-ok" class="btn btn-primary" type="button">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.KeySpaceUtils = {
+      getCookie(name) {
+        const value = `; ${document.cookie}`;
+        const parts = value.split(`; ${name}=`);
+        if (parts.length === 2) return parts.pop().split(";").shift();
+        return "";
+      },
+      async api(url, options = {}) {
+        const headers = new Headers(options.headers || {});
+        if (!(options.body instanceof FormData) && !headers.has("Content-Type")) {
+          headers.set("Content-Type", "application/json");
+        }
+        const method = (options.method || "GET").toUpperCase();
+        if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+          headers.set("X-CSRFToken", window.KeySpaceUtils.getCookie("csrftoken"));
+        }
+        const resp = await fetch(url, { ...options, headers, credentials: "same-origin" });
+        const ct = resp.headers.get("content-type") || "";
+        const data = ct.includes("application/json") ? await resp.json() : await resp.text();
+        if (!resp.ok) {
+          const msg = (data && data.error) || `Request failed (${resp.status})`;
+          const err = new Error(msg);
+          err.status = resp.status;
+          err.data = data;
+          throw err;
+        }
+        return data;
+      },
+      toast(message, kind = "info") {
+        const container = document.getElementById("toast-container");
+        if (!container) return;
+        const el = document.createElement("div");
+        el.className = `toast ${kind}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.classList.add("toast-out");
+          setTimeout(() => el.remove(), 220);
+        }, 4000);
+      },
+      formatBytes(bytes) {
+        if (!bytes) return "0 B";
+        const units = ["B", "KB", "MB", "GB"];
+        let idx = 0;
+        let val = Number(bytes);
+        while (val >= 1024 && idx < units.length - 1) {
+          val /= 1024;
+          idx++;
+        }
+        return `${val.toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`;
+      },
+      escapeHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      },
+      promptModal(title, defaultValue = "", message = "") {
+        return new Promise((resolve) => {
+          const bd = document.getElementById("ks-dialog-backdrop");
+          const titleEl = document.getElementById("ks-dialog-title");
+          const msgEl = document.getElementById("ks-dialog-message");
+          const wrapEl = document.getElementById("ks-dialog-input-wrap");
+          const inputEl = document.getElementById("ks-dialog-input");
+          const okBtn = document.getElementById("ks-dialog-ok");
+          const cancelBtn = document.getElementById("ks-dialog-cancel");
+          const closeBtn = document.getElementById("ks-dialog-close");
+
+          titleEl.textContent = title;
+          msgEl.textContent = message;
+          msgEl.classList.toggle("hidden", !message);
+          wrapEl.classList.remove("hidden");
+          inputEl.value = defaultValue || "";
+          okBtn.textContent = "Confirm";
+          okBtn.className = "btn btn-primary";
+          bd.classList.add("open");
+          setTimeout(() => { inputEl.focus(); inputEl.select(); }, 30);
+
+          const cleanup = (val) => {
+            bd.classList.remove("open");
+            okBtn.removeEventListener("click", onOk);
+            cancelBtn.removeEventListener("click", onCancel);
+            closeBtn.removeEventListener("click", onCancel);
+            inputEl.removeEventListener("keydown", onKey);
+            resolve(val);
+          };
+          const onOk = () => cleanup(inputEl.value);
+          const onCancel = () => cleanup(null);
+          const onKey = (ev) => {
+            if (ev.key === "Enter") { ev.preventDefault(); onOk(); }
+            if (ev.key === "Escape") { ev.preventDefault(); onCancel(); }
+          };
+          okBtn.addEventListener("click", onOk);
+          cancelBtn.addEventListener("click", onCancel);
+          closeBtn.addEventListener("click", onCancel);
+          inputEl.addEventListener("keydown", onKey);
+        });
+      },
+      confirmModal(title, message = "", danger = false) {
+        return new Promise((resolve) => {
+          const bd = document.getElementById("ks-dialog-backdrop");
+          const titleEl = document.getElementById("ks-dialog-title");
+          const msgEl = document.getElementById("ks-dialog-message");
+          const wrapEl = document.getElementById("ks-dialog-input-wrap");
+          const okBtn = document.getElementById("ks-dialog-ok");
+          const cancelBtn = document.getElementById("ks-dialog-cancel");
+          const closeBtn = document.getElementById("ks-dialog-close");
+
+          titleEl.textContent = title;
+          msgEl.textContent = message;
+          msgEl.classList.toggle("hidden", !message);
+          wrapEl.classList.add("hidden");
+          okBtn.textContent = "Confirm";
+          okBtn.className = danger ? "btn btn-danger" : "btn btn-primary";
+          bd.classList.add("open");
+
+          const cleanup = (val) => {
+            bd.classList.remove("open");
+            okBtn.removeEventListener("click", onOk);
+            cancelBtn.removeEventListener("click", onCancel);
+            closeBtn.removeEventListener("click", onCancel);
+            resolve(val);
+          };
+          const onOk = () => cleanup(true);
+          const onCancel = () => cleanup(false);
+          okBtn.addEventListener("click", onOk);
+          cancelBtn.addEventListener("click", onCancel);
+          closeBtn.addEventListener("click", onCancel);
+        });
+      }
+    };
+
+    // PWA Service Worker + Install Prompt
+    (() => {
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+        });
+      }
+      let deferredPrompt = null;
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        document.querySelectorAll("[data-pwa-install]").forEach((btn) => {
+          btn.classList.remove("hidden");
+        });
+      });
+      document.addEventListener("click", async (e) => {
+        const btn = e.target.closest("[data-pwa-install]");
+        if (!btn || !deferredPrompt) return;
+        deferredPrompt.prompt();
+        const choice = await deferredPrompt.userChoice;
+        if (choice.outcome === "accepted") {
+          document.querySelectorAll("[data-pwa-install]").forEach((b) => b.classList.add("hidden"));
+        }
+        deferredPrompt = null;
+      });
+    })();
+  </script>
+  
+<script src="/static/js/jsqr.eb173922770d.js"></script>
+<script>
+(() => {
+  const { api, toast } = window.KeySpaceUtils;
+
+  // Opening splash animation (tap anywhere to skip early)
+  const splashEl = document.getElementById("splash-overlay");
+  if (splashEl) {
+    const dismissSplash = () => {
+      if (splashEl.classList.contains("done")) return;
+      splashEl.classList.add("done");
+      setTimeout(() => splashEl.remove(), 480);
+    };
+    setTimeout(dismissSplash, 2100);
+    splashEl.addEventListener("click", dismissSplash);
+  }
+
+  // Top Create / Join switcher
+  const createCard = document.getElementById("card-create-ws");
+  const joinCard = document.getElementById("card-join-ws");
+  const modeBtns = document.querySelectorAll("[data-ws-mode]");
+  function switchAuthMode(mode) {
+    const isJoin = mode === "join";
+    createCard.classList.toggle("hidden", isJoin);
+    joinCard.classList.toggle("hidden", !isJoin);
+    modeBtns.forEach((btn) => {
+      const active = btn.dataset.wsMode === mode;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+  }
+  modeBtns.forEach((btn) => {
+    btn.addEventListener("click", () => switchAuthMode(btn.dataset.wsMode));
+  });
+  if (new URLSearchParams(window.location.search).get("mode") === "join") {
+    switchAuthMode("join");
+  }
+  const createKeyInput = document.getElementById("create-key");
+  const availEl = document.getElementById("key-availability");
+  const joinKeyInput = document.getElementById("join-key");
+  const joinInfoEl = document.getElementById("join-key-info");
+  const joinPassWrap = document.getElementById("join-password-field");
+  const inviteInput = document.getElementById("join-invite-token");
+  const accessInput = document.getElementById("join-access-token");
+  const qrTokenInput = document.getElementById("join-qr-token");
+  const createNameInput = document.getElementById("create-name");
+  const joinNameInput = document.getElementById("join-name");
+
+  const savedName = localStorage.getItem("keyspace_display_name") || "";
+  if (savedName) {
+    if (createNameInput && !createNameInput.value) createNameInput.value = savedName;
+    if (joinNameInput && !joinNameInput.value) joinNameInput.value = savedName;
+  }
+
+  let checkTimer = null;
+  createKeyInput.addEventListener("input", () => {
+    clearTimeout(checkTimer);
+    const val = createKeyInput.value.trim().toLowerCase();
+    if (!val) {
+      availEl.textContent = "3–64 characters: lowercase letters, numbers, hyphens, underscores.";
+      availEl.style.color = "";
+      return;
+    }
+    checkTimer = setTimeout(async () => {
+      try {
+        const res = await api(`/api/workspaces/check-key/?key=${encodeURIComponent(val)}`);
+        if (!res.valid) {
+          availEl.textContent = res.error;
+          availEl.style.color = "#fca5a5";
+        } else if (res.available) {
+          availEl.textContent = "Key is available.";
+          availEl.style.color = "#6ee7b7";
+        } else {
+          availEl.textContent = "Key is already taken. Try another or join it.";
+          availEl.style.color = "#fcd34d";
+        }
+      } catch (_) {}
+    }, 250);
+  });
+
+  function parseJoinInput(raw) {
+    const trimmed = raw.trim();
+    if (trimmed.includes("/w/")) {
+      try {
+        const u = new URL(trimmed, window.location.origin);
+        const match = u.pathname.match(/\/w\/([^/]+)/);
+        return {
+          key: match ? match[1].toLowerCase() : "",
+          invite: u.searchParams.get("invite") || "",
+          access: u.searchParams.get("t") || "",
+          qr: u.searchParams.get("qr") || "",
+          tab: u.searchParams.get("tab") || "",
+          room: u.searchParams.get("room") || "",
+          pathWithQuery: u.pathname + u.search,
+        };
+      } catch (_) {}
+    }
+    return { key: trimmed.toLowerCase(), invite: "", access: "", qr: "", tab: "", room: "", pathWithQuery: "" };
+  }
+
+  let joinTimer = null;
+  joinKeyInput.addEventListener("input", () => {
+    clearTimeout(joinTimer);
+    const parsed = parseJoinInput(joinKeyInput.value);
+    if (parsed.invite) inviteInput.value = parsed.invite;
+    if (parsed.access) accessInput.value = parsed.access;
+    if (parsed.qr) qrTokenInput.value = parsed.qr;
+    if (!parsed.key || parsed.key.length < 3) {
+      joinPassWrap.classList.add("hidden");
+      joinInfoEl.textContent = "We'll check if the workspace requires a password or approval.";
+      return;
+    }
+    joinTimer = setTimeout(async () => {
+      try {
+        const res = await api(`/api/workspaces/check-key/?key=${encodeURIComponent(parsed.key)}`);
+        if (res.exists) {
+          joinInfoEl.textContent = `Found "${res.title}" (${res.access_mode} mode).`;
+          if (res.has_password && !inviteInput.value && !qrTokenInput.value) {
+            joinPassWrap.classList.remove("hidden");
+          } else {
+            joinPassWrap.classList.add("hidden");
+          }
+        } else {
+          joinPassWrap.classList.add("hidden");
+          joinInfoEl.textContent = res.valid ? "No workspace found with that key yet." : res.error;
+        }
+      } catch (_) {}
+    }, 250);
+  });
+
+  document.getElementById("create-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("create-submit");
+    btn.disabled = true;
+    try {
+      const displayName = document.getElementById("create-name").value.trim();
+      localStorage.setItem("keyspace_display_name", displayName);
+      const payload = {
+        key: createKeyInput.value.trim(),
+        title: document.getElementById("create-title").value.trim(),
+        display_name: displayName,
+        access_mode: document.getElementById("create-mode").value,
+        password: document.getElementById("create-password").value,
+        storage_quota_mb: Number(document.getElementById("create-quota").value || 250),
+      };
+      const res = await api("/api/workspaces/create/", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      const ws = res.workspace;
+      document.getElementById("created-qr-img").src = ws.qr_url;
+      document.getElementById("created-key-label").textContent = `Key: ${ws.key}`;
+      document.getElementById("created-share-url").value = ws.share_url;
+      document.getElementById("download-created-qr").href = `${ws.qr_url}?download=1`;
+      document.getElementById("enter-created-ws").href = ws.redirect_url;
+      document.getElementById("created-badge").textContent =
+        ws.access_mode === "controlled" ? "Controlled Mode" : "Open Mode";
+      document.getElementById("created-modal").classList.add("open");
+      toast("Workspace created!", "success");
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById("copy-created-url").addEventListener("click", async () => {
+    const val = document.getElementById("created-share-url").value;
+    try {
+      await navigator.clipboard.writeText(val);
+      toast("Share URL copied!", "success");
+    } catch (_) {
+      toast("Copy the URL manually from the box.", "info");
+    }
+  });
+
+  let pollHandle = null;
+  document.getElementById("join-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const parsed = parseJoinInput(joinKeyInput.value);
+    const btn = document.getElementById("join-submit");
+    btn.disabled = true;
+    const displayName = document.getElementById("join-name").value.trim();
+    localStorage.setItem("keyspace_display_name", displayName);
+    try {
+      const res = await api("/api/workspaces/join/", {
+        method: "POST",
+        body: JSON.stringify({
+          key: parsed.key,
+          display_name: displayName,
+          password: document.getElementById("join-password").value,
+          invite_token: inviteInput.value,
+          access_token: accessInput.value,
+          qr_token: qrTokenInput.value,
+        }),
+      });
+      if (res.status === "approved" && res.redirect_url) {
+        window.location.href = res.redirect_url;
+        return;
+      }
+      if (res.status === "pending") {
+        document.getElementById("pending-box").classList.remove("hidden");
+        toast("Join request sent to the workspace owner.", "info");
+      }
+    } catch (err) {
+      if (err.message.toLowerCase().includes("password")) {
+        joinPassWrap.classList.remove("hidden");
+      }
+      toast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Cross-browser QR Scanner powered by jsQR (camera + image upload)
+  const scanModal = document.getElementById("qr-scan-modal");
+  const qrVideo = document.getElementById("qr-video");
+  const qrStatus = document.getElementById("qr-scan-status");
+  const qrCanvas = document.createElement("canvas");
+  const qrCtx = qrCanvas.getContext("2d", { willReadFrequently: true });
+  let scanStream = null;
+  let scanRaf = null;
+
+  function stopScanner() {
+    if (scanRaf) cancelAnimationFrame(scanRaf);
+    scanRaf = null;
+    if (scanStream) {
+      scanStream.getTracks().forEach((t) => t.stop());
+      scanStream = null;
+    }
+    scanModal.classList.remove("open");
+  }
+
+  async function handleDecodedQr(rawUrl) {
+    stopScanner();
+    const parsed = parseJoinInput(rawUrl);
+    if (parsed.key) {
+      const typedName = joinNameInput.value.trim() || localStorage.getItem("keyspace_display_name") || "";
+      if (typedName && (parsed.qr || parsed.invite)) {
+        try {
+          const res = await api("/api/workspaces/join/", {
+            method: "POST",
+            body: JSON.stringify({
+              key: parsed.key,
+              display_name: typedName,
+              invite_token: parsed.invite,
+              access_token: parsed.access,
+              qr_token: parsed.qr,
+            }),
+          });
+          if (res.status === "approved" && res.redirect_url) {
+            const extra = new URLSearchParams();
+            if (parsed.tab) extra.set("tab", parsed.tab);
+            if (parsed.room) extra.set("room", parsed.room);
+            const qs = extra.toString();
+            window.location.href = qs ? `${res.redirect_url}?${qs}` : res.redirect_url;
+            return;
+          }
+        } catch (_) {}
+      }
+      window.location.href = parsed.pathWithQuery || `/w/${parsed.key}/`;
+      return;
+    }
+    joinKeyInput.value = rawUrl;
+    joinKeyInput.dispatchEvent(new Event("input"));
+    toast("QR decoded into workspace field.", "success");
+  }
+
+  function decodeFrameFromSource(source, width, height) {
+    if (!width || !height || typeof window.jsQR !== "function") return null;
+    qrCanvas.width = width;
+    qrCanvas.height = height;
+    qrCtx.drawImage(source, 0, 0, width, height);
+    const imgData = qrCtx.getImageData(0, 0, width, height);
+    const code = window.jsQR(imgData.data, width, height, { inversionAttempts: "dontInvert" });
+    return code ? code.data : null;
+  }
+
+  document.getElementById("scan-qr-btn").addEventListener("click", async () => {
+    scanModal.classList.add("open");
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      qrStatus.textContent = "Camera unavailable. Select a QR image file below.";
+      return;
+    }
+    try {
+      scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      qrVideo.srcObject = scanStream;
+      await qrVideo.play().catch(() => {});
+      qrStatus.textContent = "Point camera at a KeySpace QR code...";
+      const tick = () => {
+        if (!scanStream) return;
+        if (qrVideo.readyState === qrVideo.HAVE_ENOUGH_DATA) {
+          const decoded = decodeFrameFromSource(qrVideo, qrVideo.videoWidth, qrVideo.videoHeight);
+          if (decoded) {
+            handleDecodedQr(decoded);
+            return;
+          }
+        }
+        scanRaf = requestAnimationFrame(tick);
+      };
+      scanRaf = requestAnimationFrame(tick);
+    } catch (_) {
+      qrStatus.textContent = "Camera access denied or unavailable. Upload a QR image below.";
+    }
+  });
+
+  document.getElementById("close-qr-scan").addEventListener("click", stopScanner);
+
+  document.getElementById("qr-file-input").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const decoded = decodeFrameFromSource(bitmap, bitmap.width, bitmap.height);
+      if (decoded) {
+        await handleDecodedQr(decoded);
+      } else {
+        toast("No QR code detected in that image.", "error");
+      }
+    } catch (_) {
+      toast("Could not decode QR image.", "error");
+    }
+    e.target.value = "";
+  });
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,20 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    VERCEL=1 \
+    DJANGO_DEBUG=False \
+    SECURE_SSL_REDIRECT=False
+
+WORKDIR /app
+
+COPY requirements-prod.txt .
+RUN pip install --no-cache-dir -r requirements-prod.txt
+
+COPY . .
+
+RUN python manage.py collectstatic --noinput
+
+EXPOSE 80
+
+CMD ["sh", "-c", "python -c \"import os, psycopg; url=os.environ.get('DATABASE_URL') or os.environ.get('POSTGRES_URL'); conn=psycopg.connect(url) if url else None; cur=conn.cursor() if conn else None; cur.execute('SELECT cloudflare_meeting_id FROM workspaces_videoroom LIMIT 1') if cur else None; cur.execute('SELECT reactions FROM workspaces_chatmessage LIMIT 1') if cur else None; cur.execute('SELECT 1 FROM workspaces_storedblob LIMIT 1') if cur else None; cur.execute('SELECT 1 FROM pg_indexes WHERE indexname = %s LIMIT 1', ('workspaces__workspa_e4f182_idx',)) if cur else None; row=cur.fetchone() if cur else None; conn.close() if conn else None; assert url and row\" 2>/dev/null || python manage.py migrate --noinput; exec daphne -b 0.0.0.0 -p ${PORT:-80} keyspace_project.asgi:application"]
